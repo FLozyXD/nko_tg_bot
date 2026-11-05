@@ -1,5 +1,4 @@
 from telebot import types
-from datetime import datetime, timedelta
 import asyncio
 import db
 from gigachat_rest_api import gigachat_rest_service
@@ -17,43 +16,6 @@ def build_system_prompt_cp(nko_info):
     
     return f"""Ты - SMM-специалист организации "{name}". {description}
 Создавай эффективный контент-план."""
-
-
-def generate_content_plan_simple(period, frequency):
-    plan = []
-    today = datetime.now()
-    
-    days = 7 if period == "неделю" else 30
-    
-    freq_map = {
-        "1 раз в неделю": 7,
-        "2 раза в неделю": 3,
-        "3 раза в неделю": 2,
-        "2-3 раза в неделю": 3,
-        "ежедневно": 1
-    }
-    
-    interval = freq_map.get(frequency, 3)
-    
-    post_types = [
-        ("📢 Анонс", "Предстоящее событие"),
-        ("📰 Новости", "Новости организации"),
-        ("✅ Отчёт", "Результаты работы"),
-        ("🙏 Призыв", "Призыв к действию"),
-        ("💬 История", "История благополучателя"),
-        ("🎯 Цели", "Наши цели и задачи")
-    ]
-    
-    result = "КОНТЕНТ-ПЛАН\n\n"
-    idx = 0
-    
-    for i in range(0, days, interval):
-        date = today + timedelta(days=i)
-        post_type = post_types[idx % len(post_types)]
-        result += f"📅 {date.strftime('%d.%m.%Y')} | {post_type[0]} | {post_type[1]}\n"
-        idx += 1
-    
-    return result
 
 
 FREQUENCY_MAP = {

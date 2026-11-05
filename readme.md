@@ -23,7 +23,7 @@
 - Python 3.10+
 - [pyTelegramBotAPI](https://github.com/eternnoir/pyTelegramBotAPI) — Telegram Bot API
 - `aiosqlite` — асинхронная работа с SQLite
-- GigaChat SDK и REST API — генерация текста
+- GigaChat REST API — генерация текста
 - Kandinsky / FusionBrain API — генерация изображений
 - `python-dotenv` — конфигурация через `.env`
 
@@ -33,8 +33,7 @@
 main.py                 точка входа, регистрация хендлеров
 config.py               чтение и валидация конфигурации
 db.py                   схема SQLite и функции доступа к данным
-gigachat_api.py         обёртка над GigaChat SDK
-gigachat_rest_api.py    альтернативный REST-клиент
+gigachat_rest_api.py    клиент GigaChat REST API
 kandinsky_api.py        клиент генерации изображений
 handlers/
   start.py              приветствие и главное меню

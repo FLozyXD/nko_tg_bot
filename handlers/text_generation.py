@@ -21,58 +21,6 @@ def build_system_prompt(nko_info):
 Создавай вовлекающие посты с хештегами."""
 
 
-def generate_simple_post(idea, nko_info=None):
-    name = nko_info.get('nko_name', 'Мы') if nko_info else 'Мы'
-    
-    idea_lower = idea.lower()
-    
-    if 'акция' in idea_lower and 'сбор' in idea_lower:
-        if 'вещи' in idea_lower or 'одежд' in idea_lower:
-            post = f"🤝 *Акция по сбору вещей*\n\n"
-            post += f"Друзья! {name} организуем акцию по сбору вещей для тех, кто в них нуждается.\n\n"
-            
-            if 'выходн' in idea_lower or 'субботу' in idea_lower or 'воскресенье' in idea_lower:
-                post += f"📅 *Когда:* В эти выходные\n"
-            
-            post += f"📦 *Что можно принести:*\n"
-            post += f"• Тёплую одежду\n"
-            post += f"• Обувь\n"
-            post += f"• Средства гигиены\n\n"
-            post += f"💙 Ваша помощь важна! Каждая вещь согреет того, кто в ней нуждается.\n\n"
-            post += f"#ПомощьБездомным #Акция #Благотворительность #Доброе_дело"
-        else:
-            post = f"📢 {name}\n\n{idea}\n\n#НКО #Акция #ПомощьЛюдям"
-    elif 'мероприятие' in idea_lower or 'событие' in idea_lower:
-        post = f"🎉 *Приглашаем на мероприятие!*\n\n{idea}\n\n"
-        post += f"Будем рады видеть вас! 💫\n\n#НКО #Событие #Приглашаем"
-    elif 'помощь' in idea_lower or 'поддержк' in idea_lower:
-        post = f"🙏 *Нужна ваша помощь*\n\n{idea}\n\n"
-        post += f"Вместе мы можем больше! 💪\n\n#НКО #Помощь #Поддержка #Вместе"
-    else:
-        post = f"📢 *{name}*\n\n{idea}\n\n"
-        post += f"Давайте делать этот мир лучше вместе! ✨\n\n"
-        post += f"#НКО #Социальнаяпомощь #ДелаемДобро"
-    
-    return post
-
-
-def generate_event_post(event_data, nko_info=None):
-    name = nko_info.get('nko_name', 'Наша организация') if nko_info else 'Наша организация'
-    
-    post = f"📅 {event_data.get('event_name', 'Событие')}\n\n"
-    post += f"🕒 Дата: {event_data.get('date', 'Не указана')}\n"
-    post += f"📍 Место: {event_data.get('place', 'Не указано')}\n"
-    post += f"👥 Для кого: {event_data.get('participants', 'Все желающие')}\n"
-    
-    if event_data.get('details'):
-        post += f"\nℹ️ {event_data['details']}\n"
-    
-    post += f"\n✨ {name} приглашает вас!\n\n"
-    post += "#НКО #Событие #Приглашение"
-    
-    return post
-
-
 def register_handlers(bot):
     
     @bot.message_handler(func=lambda message: message.text == "📝 Генерация текста")
