@@ -1,8 +1,13 @@
-import aiosqlite
 import json
+import logging
 from datetime import datetime, timedelta
 
-DB_PATH = "nko_bot.db"
+import aiosqlite
+
+from config import DB_PATH
+
+logger = logging.getLogger(__name__)
+
 db = None
 
 
@@ -80,14 +85,14 @@ async def init_db():
     ''')
     
     await db.commit()
-    print("✅ База данных SQLite инициализирована")
+    logger.info("База данных SQLite инициализирована")
 
 
 async def close_db():
     """Закрытие соединения с БД"""
     if db:
         await db.close()
-        print("Соединение с SQLite закрыто.")
+        logger.info("Соединение с SQLite закрыто.")
 
 
 # ============= Функции для работы с НКО =============
@@ -103,14 +108,15 @@ async def get_nko_info(user_id):
         ) as cursor:
             row = await cursor.fetchone()
             return dict(row) if row else None
-    except:
+    except Exception:
+        logger.exception("Не удалось прочитать профиль НКО (user_id=%s)", user_id)
         return None
 
 
-async def save_or_update_nko_info(user_id, name, description, audience, style):
-    """Сохранить или обновить информацию об НКО"""
+async def save_or_update_nko_info(user_id, name, description, audience, style) -> bool:
+    """Сохранить или обновить информацию об НКО. Возвращает True при успехе."""
     if db is None:
-        return
+        return False
     try:
         await db.execute('''
             INSERT INTO nko_profiles (user_id, nko_name, nko_description, nko_audience, nko_style, updated_at)
@@ -123,8 +129,10 @@ async def save_or_update_nko_info(user_id, name, description, audience, style):
                 updated_at = CURRENT_TIMESTAMP
         ''', (user_id, name, description, audience, style))
         await db.commit()
-    except:
-        pass
+        return True
+    except Exception:
+        logger.exception("Не удалось сохранить профиль НКО (user_id=%s)", user_id)
+        return False
 
 
 # ============= Функции для работы с мероприятиями =============
@@ -139,15 +147,15 @@ async def get_upcoming_events(limit=20):
                    COUNT(er.registration_id) as registered_count
             FROM events e
             LEFT JOIN event_registrations er ON e.event_id = er.event_id
-            WHERE e.status = 'upcoming' AND e.event_date > datetime('now')
+            WHERE e.status = 'upcoming' AND datetime(e.event_date) > datetime('now', 'localtime')
             GROUP BY e.event_id
             ORDER BY e.event_date
             LIMIT ?
         ''', (limit,)) as cursor:
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
-    except Exception as e:
-        print(f"Ошибка получения мероприятий: {e}")
+    except Exception:
+        logger.exception("Не удалось получить список мероприятий")
         return []
 
 
@@ -165,7 +173,8 @@ async def get_user_events(user_id):
         ''', (user_id,)) as cursor:
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
-    except:
+    except Exception:
+        logger.exception("Не удалось получить мероприятия пользователя (user_id=%s)", user_id)
         return []
 
 
@@ -217,7 +226,8 @@ async def unregister_from_event(user_id, event_id):
         ''', (event_id, user_id))
         await db.commit()
         return True
-    except:
+    except Exception:
+        logger.exception("Не удалось отменить регистрацию (user_id=%s, event_id=%s)", user_id, event_id)
         return False
 
 
@@ -235,7 +245,8 @@ async def get_all_tests():
         ''') as cursor:
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
-    except:
+    except Exception:
+        logger.exception("Не удалось получить список тестов")
         return []
 
 
@@ -254,8 +265,8 @@ async def get_test_by_id(test_id):
                 result['questions'] = json.loads(result['questions'])
                 return result
             return None
-    except Exception as e:
-        print(f"Ошибка получения теста: {e}")
+    except Exception:
+        logger.exception("Не удалось получить тест (test_id=%s)", test_id)
         return None
 
 
@@ -269,8 +280,8 @@ async def save_test_result(user_id, test_id, score, passed):
             VALUES (?, ?, ?, ?)
         ''', (user_id, test_id, score, 1 if passed else 0))
         await db.commit()
-    except:
-        pass
+    except Exception:
+        logger.exception("Не удалось сохранить результат теста (user_id=%s, test_id=%s)", user_id, test_id)
 
 
 async def get_user_test_results(user_id, test_id=None):
@@ -300,7 +311,8 @@ async def get_user_test_results(user_id, test_id=None):
         async with db.execute(query, params) as cursor:
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
-    except:
+    except Exception:
+        logger.exception("Не удалось получить результаты тестов (user_id=%s)", user_id)
         return []
 
 
@@ -314,10 +326,10 @@ async def init_sample_data():
         async with db.execute('SELECT COUNT(*) as cnt FROM events') as cursor:
             row = await cursor.fetchone()
             if row['cnt'] > 0:
-                print("Примеры данных уже существуют")
+                logger.info("Примеры данных уже существуют")
                 return
         
-        print("Добавление примеров данных...")
+        logger.info("Добавление примеров данных...")
         
         # Текущая дата для расчета будущих дат
         now = datetime.now()
@@ -560,11 +572,11 @@ async def init_sample_data():
             ''', test)
         
         await db.commit()
-        print("✅ Примеры данных успешно добавлены!")
-        print(f"   • Мероприятий: {len(events)}")
-        print(f"   • Тестов: {len(tests)}")
+        logger.info(
+            "Примеры данных добавлены: мероприятий %s, тестов %s",
+            len(events),
+            len(tests),
+        )
         
-    except Exception as e:
-        print(f"❌ Ошибка при добавлении примеров: {e}")
-        import traceback
-        traceback.print_exc()
+    except Exception:
+        logger.exception("Ошибка при добавлении примеров данных")

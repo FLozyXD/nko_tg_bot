@@ -70,19 +70,17 @@ def register_handlers(bot):
             data = user_data_collector[user_id]
             
             try:
-                await db.save_or_update_nko_info(
+                saved = await db.save_or_update_nko_info(
                     user_id=user_id,
                     name=data['name'],
                     description=data['description'],
                     audience=data['audience'],
                     style=data['style']
                 )
-                await bot.send_message(message.chat.id, "✅ Отлично! Информация сохранена в базе данных.")
-                
-            except Exception as e:
-                print(f"Ошибка при сохранении в БД: {e}")
-                await bot.send_message(message.chat.id, "❌ Произошла ошибка при сохранении данных. Попробуйте позже.")
-                
+                if saved:
+                    await bot.send_message(message.chat.id, "✅ Отлично! Информация сохранена в базе данных.")
+                else:
+                    await bot.send_message(message.chat.id, "❌ Не удалось сохранить данные. Попробуйте позже.")
             finally:
                 del user_data_collector[user_id]
                 await show_employee_menu(bot, message.chat.id)

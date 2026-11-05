@@ -28,6 +28,7 @@ GIGACHAT_SCOPE = get_config("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")
 KANDINSKY_API_KEY = get_config("KANDINSKY_API_KEY")
 KANDINSKY_SECRET_KEY = get_config("KANDINSKY_SECRET_KEY")
 KANDINSKY_URL = get_config("KANDINSKY_URL", "https://api-key.fusionbrain.ai/")
+DB_PATH = get_config("DB_PATH", "nko_bot.db")
 
 
 def validate_config() -> bool:
