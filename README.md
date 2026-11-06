@@ -44,6 +44,7 @@ handlers/
   content_plan.py       контент-план
   volunteer.py          мероприятия и тесты
 utils/
+  generation.py         общий раннер генерации (статус, отмена, ошибки)
   keyboards.py          клавиатуры
   states.py             состояния диалогов
 ```
