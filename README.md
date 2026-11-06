@@ -4,13 +4,15 @@
 изображения и контент-план, а также ведёт запись волонтёров на мероприятия.
 
 Проект вырос из хакатона и доведён до рабочего бота с базой SQLite,
-интеграциями GigaChat и Kandinsky и покрытием основных пользовательских сценариев.
+интеграцией с GigaChat API (текст и изображения) и покрытием основных
+пользовательских сценариев.
 
 ## Возможности
 
 - **Генерация текстов** — свободный запрос, структурированная форма и режим
   с примерами (few-shot) для более предсказуемого стиля.
-- **Генерация промптов для изображений** — подготовка описаний под Kandinsky.
+- **Генерация изображений** — картинка по текстовому описанию через встроенную
+  функцию `text2image` GigaChat.
 - **Редактор текста** — переписывание, сокращение и корректировка готового текста.
 - **Контент-план** — план публикаций для сообщества НКО.
 - **Профиль организации** — название, описание, аудитория и стиль общения;
@@ -23,8 +25,7 @@
 - Python 3.10+
 - [pyTelegramBotAPI](https://github.com/eternnoir/pyTelegramBotAPI) — Telegram Bot API
 - `aiosqlite` — асинхронная работа с SQLite
-- GigaChat REST API — генерация текста
-- Kandinsky / FusionBrain API — генерация изображений
+- GigaChat REST API — генерация текста и изображений (функция `text2image`)
 - `python-dotenv` — конфигурация через `.env`
 
 ## Архитектура
@@ -33,8 +34,7 @@
 main.py                 точка входа, регистрация хендлеров
 config.py               чтение и валидация конфигурации
 db.py                   схема SQLite и функции доступа к данным
-gigachat_rest_api.py    клиент GigaChat REST API
-kandinsky_api.py        клиент генерации изображений
+gigachat_rest_api.py    клиент GigaChat REST API (текст и изображения)
 handlers/
   start.py              приветствие и главное меню
   nko_info.py           профиль организации
@@ -72,7 +72,8 @@ copy .env.example .env    # Windows
 | `GIGACHAT_CREDENTIALS` | Authorization key из личного кабинета GigaChat |
 | `GIGACHAT_SCOPE` | `GIGACHAT_API_PERS` для физических лиц |
 | `GIGACHAT_VERIFY_SSL_CERTS` | `true` в production, `false` — только для локальной отладки |
-| `KANDINSKY_API_KEY`, `KANDINSKY_SECRET_KEY` | ключи FusionBrain |
+| `GIGACHAT_BASE_URL` | адрес API, по умолчанию `https://api.giga.chat/v1` |
+| `GIGACHAT_MODEL` | модель, по умолчанию `GigaChat-2` (поддерживает `text2image`) |
 
 Запуск:
 

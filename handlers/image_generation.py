@@ -1,7 +1,7 @@
 import functools
 from io import BytesIO
 
-from kandinsky_api import kandinsky_service
+from gigachat_rest_api import gigachat_rest_service
 from handlers.start import show_employee_menu
 from utils.generation import run_generation
 from utils.states import (
@@ -9,8 +9,6 @@ from utils.states import (
     image_generation_data,
     is_active_state,
 )
-
-IMAGE_SIZE = 1024
 
 
 def register_handlers(bot):
@@ -29,7 +27,7 @@ def register_handlers(bot):
             "🎨 *Генерация изображения*\n\n"
             "Опишите, какое изображение вы хотите получить.\n\n"
             "Например: _\"Волонтёры помогают пожилым людям, тёплая атмосфера, светлые тона\"_\n\n"
-            "⚡ Генерация займёт 30-60 секунд.",
+            "⚡ Генерация займёт 10-30 секунд.",
             parse_mode="Markdown",
         )
 
@@ -60,19 +58,13 @@ def register_handlers(bot):
             user_id=user_id,
             state=image_generation_data,
             status_text=(
-                "⏳ Генерирую изображение через Kandinsky AI...\n"
-                "Это может занять до 1 минуты. Пожалуйста, подождите."
+                "⏳ Генерирую изображение через GigaChat AI...\n"
+                "Это может занять до 30 секунд. Пожалуйста, подождите."
             ),
             cancel_text="❌ Генерация картинки отменена (запущена новая команда).",
-            error_prefix=(
-                "❌ Ошибка при генерации изображения. "
-                "Попробуйте изменить описание или повторить позже"
-            ),
+            error_prefix="❌ Ошибка при генерации изображения",
             produce=functools.partial(
-                kandinsky_service.generate_image,
-                description,
-                IMAGE_SIZE,
-                IMAGE_SIZE,
+                gigachat_rest_service.generate_image, description
             ),
             on_result=send_result,
             on_finish=lambda: show_employee_menu(

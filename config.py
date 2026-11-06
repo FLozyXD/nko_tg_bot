@@ -25,9 +25,12 @@ GIGACHAT_VERIFY_SSL_CERTS = (
     get_config("GIGACHAT_VERIFY_SSL_CERTS", "false").lower() == "true"
 )
 GIGACHAT_SCOPE = get_config("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")
-KANDINSKY_API_KEY = get_config("KANDINSKY_API_KEY")
-KANDINSKY_SECRET_KEY = get_config("KANDINSKY_SECRET_KEY")
-KANDINSKY_URL = get_config("KANDINSKY_URL", "https://api-key.fusionbrain.ai/")
+# Актуальный адрес API. Старый хост gigachat.devices.sberbank.ru отвечает
+# на текстовые запросы, но генерация изображений (text2image) на нём
+# падает с ошибкой 500.
+GIGACHAT_BASE_URL = get_config("GIGACHAT_BASE_URL", "https://api.giga.chat/v1")
+# GigaChat-2 поддерживает и текст, и встроенную функцию text2image.
+GIGACHAT_MODEL = get_config("GIGACHAT_MODEL", "GigaChat-2")
 DB_PATH = get_config("DB_PATH", "nko_bot.db")
 
 
@@ -55,7 +58,7 @@ def validate_config() -> bool:
 
     print("Конфигурация успешно загружена")
     print(f"  Telegram Bot: {'настроен' if TOKEN else 'НЕ настроен'}")
-    print(f"  Kandinsky API: {'настроен' if KANDINSKY_API_KEY else 'НЕ настроен'}")
+    print(f"  GigaChat API: {GIGACHAT_BASE_URL} (модель {GIGACHAT_MODEL})")
     print("  База данных: SQLite (локальный файл)")
     print()
     return True
