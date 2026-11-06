@@ -67,6 +67,68 @@ async def send_events_list(bot, chat_id):
     )
 
 
+def format_user_events(events):
+    """Текст со списком мероприятий, на которые записан волонтёр."""
+    response = "📋 *Ваши мероприятия:*\n\n"
+
+    for event in events:
+        status_emoji = "🟢" if event['status'] == 'upcoming' else "🔴"
+
+        response += f"{status_emoji} *{event['title']}*\n"
+        response += f"📅 Дата: {format_event_date(event['event_date'])}\n"
+        response += f"📍 Место: {event['location']}\n"
+
+        if event['description']:
+            response += f"📝 {event['description']}\n"
+
+        response += f"✅ Статус: {event['registration_status']}\n"
+        response += "\n" + "─" * 30 + "\n\n"
+
+    return response
+
+
+def get_user_events_keyboard(events):
+    """Кнопки отмены записи для предстоящих мероприятий."""
+    markup = types.InlineKeyboardMarkup()
+
+    for event in events:
+        if event['status'] != 'upcoming':
+            continue
+        title = event['title']
+        if len(title) > 30:
+            title = title[:29] + "…"
+        markup.add(types.InlineKeyboardButton(
+            f"❌ Отменить запись: {title}",
+            callback_data=f"unregister_event_{event['event_id']}",
+        ))
+
+    return markup if markup.keyboard else None
+
+
+async def send_user_events(bot, chat_id, user_id):
+    """Показать мероприятия волонтёра с возможностью отменить запись."""
+    events = await db.get_user_events(user_id)
+
+    if not events:
+        await bot.send_message(
+            chat_id,
+            "📋 *Ваши мероприятия*\n\n"
+            "Вы пока не зарегистрированы ни на одно мероприятие.\n\n"
+            "Используйте кнопку *'Выбор мероприятия'*, чтобы найти и зарегистрироваться на предстоящие события!",
+            parse_mode="Markdown",
+        )
+        await show_volunteer_menu(bot, chat_id)
+        return
+
+    await bot.send_message(
+        chat_id,
+        format_user_events(events),
+        parse_mode="Markdown",
+        reply_markup=get_user_events_keyboard(events),
+    )
+    await show_volunteer_menu(bot, chat_id)
+
+
 def register_handlers(bot):
 
     # ============= Информация по мероприятиям =============
@@ -77,40 +139,7 @@ def register_handlers(bot):
         user_id = message.from_user.id
         cancel_user_tasks(user_id)
 
-        events = await db.get_user_events(user_id)
-
-        if not events:
-            await bot.send_message(
-                message.chat.id,
-                "📋 *Ваши мероприятия*\n\n"
-                "Вы пока не зарегистрированы ни на одно мероприятие.\n\n"
-                "Используйте кнопку *'Выбор мероприятия'*, чтобы найти и зарегистрироваться на предстоящие события!",
-                parse_mode="Markdown",
-            )
-            await show_volunteer_menu(bot, message.chat.id)
-            return
-
-        response = "📋 *Ваши мероприятия:*\n\n"
-
-        for event in events:
-            status_emoji = "🟢" if event['status'] == 'upcoming' else "🔴"
-
-            response += f"{status_emoji} *{event['title']}*\n"
-            response += f"📅 Дата: {format_event_date(event['event_date'])}\n"
-            response += f"📍 Место: {event['location']}\n"
-
-            if event['description']:
-                response += f"📝 {event['description']}\n"
-
-            response += f"✅ Статус: {event['registration_status']}\n"
-            response += "\n" + "─" * 30 + "\n\n"
-
-        await bot.send_message(
-            message.chat.id,
-            response,
-            parse_mode="Markdown",
-        )
-        await show_volunteer_menu(bot, message.chat.id)
+        await send_user_events(bot, message.chat.id, user_id)
 
     # ============= Выбор мероприятий =============
 
@@ -152,11 +181,22 @@ def register_handlers(bot):
                 except (TypeError, ValueError):
                     pass
 
+            user_events = await db.get_user_events(call.from_user.id)
+            is_registered = any(
+                item['event_id'] == event_id for item in user_events
+            )
+
             markup = types.InlineKeyboardMarkup()
-            markup.add(types.InlineKeyboardButton(
-                "✅ Записаться",
-                callback_data=f"register_event_{event_id}",
-            ))
+            if is_registered:
+                markup.add(types.InlineKeyboardButton(
+                    "❌ Отменить запись",
+                    callback_data=f"unregister_event_{event_id}",
+                ))
+            else:
+                markup.add(types.InlineKeyboardButton(
+                    "✅ Записаться",
+                    callback_data=f"register_event_{event_id}",
+                ))
             markup.add(types.InlineKeyboardButton(
                 "🔙 Назад к списку",
                 callback_data="back_to_events_list",
@@ -192,6 +232,25 @@ def register_handlers(bot):
             )
         else:
             await bot.answer_callback_query(call.id, "❌ " + message, show_alert=True)
+
+    @bot.callback_query_handler(func=lambda call: call.data.startswith("unregister_event_"))
+    async def unregister_from_event(call: types.CallbackQuery):
+        """Отмена записи на мероприятие"""
+        user_id = call.from_user.id
+        event_id = int(call.data.split("_")[2])
+
+        if await db.unregister_from_event(user_id, event_id):
+            await bot.answer_callback_query(
+                call.id, "✅ Запись отменена", show_alert=True
+            )
+            await bot.delete_message(call.message.chat.id, call.message.message_id)
+            await send_user_events(bot, call.message.chat.id, user_id)
+        else:
+            await bot.answer_callback_query(
+                call.id,
+                "❌ Вы не записаны на это мероприятие",
+                show_alert=True,
+            )
 
     @bot.callback_query_handler(func=lambda call: call.data == "back_to_events_list")
     async def back_to_events(call: types.CallbackQuery):

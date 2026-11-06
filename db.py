@@ -220,12 +220,12 @@ async def unregister_from_event(user_id, event_id):
     if db is None:
         return False
     try:
-        await db.execute('''
+        cursor = await db.execute('''
             DELETE FROM event_registrations
             WHERE event_id = ? AND user_id = ?
         ''', (event_id, user_id))
         await db.commit()
-        return True
+        return cursor.rowcount > 0
     except Exception:
         logger.exception("Не удалось отменить регистрацию (user_id=%s, event_id=%s)", user_id, event_id)
         return False
