@@ -6,22 +6,13 @@ from telebot import types
 
 import db
 from handlers.start import show_volunteer_menu
+from utils.formatting import format_event_date
 from utils.states import cancel_user_tasks
 
 logger = logging.getLogger(__name__)
 
 # Словарь для хранения состояния прохождения тестов
 test_sessions = {}
-
-
-def format_event_date(event_date):
-    """Привести дату мероприятия из SQLite к виду ДД.ММ.ГГГГ ЧЧ:ММ."""
-    if not event_date:
-        return "Не указана"
-    try:
-        return datetime.fromisoformat(event_date).strftime("%d.%m.%Y %H:%M")
-    except (TypeError, ValueError):
-        return event_date
 
 
 def available_spots(event):
@@ -67,24 +58,59 @@ async def send_events_list(bot, chat_id):
     )
 
 
-def format_user_events(events):
-    """Текст со списком мероприятий, на которые записан волонтёр."""
-    response = "📋 *Ваши мероприятия:*\n\n"
+def event_is_future(event):
+    """True, если дата мероприятия ещё не прошла."""
+    try:
+        return datetime.fromisoformat(event['event_date']) > datetime.now()
+    except (TypeError, ValueError):
+        return False
+
+
+def split_user_events(events):
+    """Разделить записи волонтёра на предстоящие и прошедшие."""
+    upcoming, past = [], []
 
     for event in events:
-        status_emoji = "🟢" if event['status'] == 'upcoming' else "🔴"
+        if event['status'] == 'upcoming' and event_is_future(event):
+            upcoming.append(event)
+        else:
+            past.append(event)
 
-        response += f"{status_emoji} *{event['title']}*\n"
-        response += f"📅 Дата: {format_event_date(event['event_date'])}\n"
-        response += f"📍 Место: {event['location']}\n"
+    return upcoming, past
 
-        if event['description']:
-            response += f"📝 {event['description']}\n"
 
-        response += f"✅ Статус: {event['registration_status']}\n"
-        response += "\n" + "─" * 30 + "\n\n"
+def format_event_block(event):
+    """Один блок мероприятия для списка «Ваши мероприятия»."""
+    status_emoji = "🟢" if event['status'] == 'upcoming' else "🔴"
 
-    return response
+    block = (
+        f"{status_emoji} *{event['title']}*\n"
+        f"📅 Дата: {format_event_date(event['event_date'])}\n"
+        f"📍 Место: {event['location']}\n"
+    )
+
+    if event['description']:
+        block += f"📝 {event['description']}\n"
+
+    block += f"✅ Статус: {event['registration_status']}\n"
+    block += "\n" + "─" * 30 + "\n\n"
+    return block
+
+
+def format_user_events(events):
+    """Текст со списком мероприятий, на которые записан волонтёр."""
+    upcoming, past = split_user_events(events)
+
+    response = ""
+    if upcoming:
+        response += "📋 *Предстоящие мероприятия:*\n\n"
+        response += "".join(format_event_block(event) for event in upcoming)
+
+    if past:
+        response += "🗂 *Прошедшие мероприятия:*\n\n"
+        response += "".join(format_event_block(event) for event in past)
+
+    return response.strip() + "\n"
 
 
 def get_user_events_keyboard(events):
@@ -92,8 +118,6 @@ def get_user_events_keyboard(events):
     markup = types.InlineKeyboardMarkup()
 
     for event in events:
-        if event['status'] != 'upcoming':
-            continue
         title = event['title']
         if len(title) > 30:
             title = title[:29] + "…"
@@ -124,7 +148,7 @@ async def send_user_events(bot, chat_id, user_id):
         chat_id,
         format_user_events(events),
         parse_mode="Markdown",
-        reply_markup=get_user_events_keyboard(events),
+        reply_markup=get_user_events_keyboard(split_user_events(events)[0]),
     )
     await show_volunteer_menu(bot, chat_id)
 

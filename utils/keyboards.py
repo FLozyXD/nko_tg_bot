@@ -16,8 +16,38 @@ def get_employee_menu_keyboard():
     btn3 = types.KeyboardButton("✏️ Редактор текста")
     btn4 = types.KeyboardButton("📅 Контент-план")
     btn5 = types.KeyboardButton("ℹ️ Информация о НКО")
-    btn6 = types.KeyboardButton("🔙 Сменить роль")
-    markup.add(btn1, btn2, btn3, btn4, btn5, btn6)
+    btn6 = types.KeyboardButton("🗓 Мероприятия")
+    btn7 = types.KeyboardButton("🔙 Сменить роль")
+    markup.add(btn1, btn2, btn3, btn4, btn5, btn6, btn7)
+    return markup
+
+
+def get_events_admin_keyboard():
+    markup = types.InlineKeyboardMarkup()
+    markup.add(types.InlineKeyboardButton(
+        "➕ Создать мероприятие", callback_data="event_admin_create"
+    ))
+    markup.add(types.InlineKeyboardButton(
+        "👥 Список записавшихся", callback_data="event_admin_registrations"
+    ))
+    markup.add(types.InlineKeyboardButton(
+        "🔙 Назад в меню", callback_data="back_to_menu"
+    ))
+    return markup
+
+
+def get_event_creation_cancel_keyboard():
+    markup = types.ReplyKeyboardMarkup(row_width=1, resize_keyboard=True)
+    markup.add(types.KeyboardButton("❌ Отмена"))
+    return markup
+
+
+def get_event_creation_confirm_keyboard():
+    markup = types.InlineKeyboardMarkup()
+    markup.add(
+        types.InlineKeyboardButton("✅ Опубликовать", callback_data="event_admin_publish"),
+        types.InlineKeyboardButton("❌ Отмена", callback_data="event_admin_cancel"),
+    )
     return markup
 
 

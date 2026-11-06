@@ -84,6 +84,16 @@ async def init_db():
         )
     ''')
     
+    # Журнал напоминаний: чтобы не отправлять одно и то же дважды
+    await db.execute('''
+        CREATE TABLE IF NOT EXISTS reminder_log (
+            event_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            sent_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(event_id, user_id)
+        )
+    ''')
+    
     await db.commit()
     logger.info("База данных SQLite инициализирована")
 
@@ -224,10 +234,122 @@ async def unregister_from_event(user_id, event_id):
             DELETE FROM event_registrations
             WHERE event_id = ? AND user_id = ?
         ''', (event_id, user_id))
+        # Если волонтёр запишется снова, напоминание должно прийти заново
+        await db.execute('''
+            DELETE FROM reminder_log
+            WHERE event_id = ? AND user_id = ?
+        ''', (event_id, user_id))
         await db.commit()
         return cursor.rowcount > 0
     except Exception:
         logger.exception("Не удалось отменить регистрацию (user_id=%s, event_id=%s)", user_id, event_id)
+        return False
+
+
+async def create_event(title, description, event_date, location, max_volunteers=None):
+    """Создать мероприятие. Возвращает (успех, event_id или текст ошибки)."""
+    if db is None:
+        return False, "База данных недоступна"
+    try:
+        cursor = await db.execute('''
+            INSERT INTO events (title, description, event_date, location, max_volunteers, status)
+            VALUES (?, ?, ?, ?, ?, 'upcoming')
+        ''', (title, description, event_date, location, max_volunteers))
+        await db.commit()
+        logger.info("Создано мероприятие event_id=%s", cursor.lastrowid)
+        return True, cursor.lastrowid
+    except Exception:
+        logger.exception("Не удалось создать мероприятие")
+        return False, "Не удалось сохранить мероприятие"
+
+
+async def get_event(event_id):
+    """Получить мероприятие по идентификатору."""
+    if db is None:
+        return None
+    try:
+        async with db.execute(
+            'SELECT * FROM events WHERE event_id = ?', (event_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+    except Exception:
+        logger.exception("Не удалось получить мероприятие (event_id=%s)", event_id)
+        return None
+
+
+async def get_event_registrations(event_id):
+    """Список записавшихся на мероприятие."""
+    if db is None:
+        return []
+    try:
+        async with db.execute('''
+            SELECT user_id, registered_at, status
+            FROM event_registrations
+            WHERE event_id = ?
+            ORDER BY registered_at
+        ''', (event_id,)) as cursor:
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
+    except Exception:
+        logger.exception("Не удалось получить записи на мероприятие (event_id=%s)", event_id)
+        return []
+
+
+# ============= Напоминания о мероприятиях =============
+
+async def get_events_starting_soon(hours=24):
+    """Мероприятия, до начала которых осталось не больше hours часов."""
+    if db is None:
+        return []
+    try:
+        async with db.execute('''
+            SELECT * FROM events
+            WHERE status = 'upcoming'
+              AND datetime(event_date) > datetime('now', 'localtime')
+              AND datetime(event_date) <= datetime('now', 'localtime', ?)
+            ORDER BY event_date
+        ''', (f"+{int(hours)} hours",)) as cursor:
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
+    except Exception:
+        logger.exception("Не удалось получить ближайшие мероприятия")
+        return []
+
+
+async def get_users_without_reminder(event_id):
+    """Записавшиеся на мероприятие, которым напоминание ещё не отправлено."""
+    if db is None:
+        return []
+    try:
+        async with db.execute('''
+            SELECT er.user_id
+            FROM event_registrations er
+            LEFT JOIN reminder_log rl
+                   ON rl.event_id = er.event_id AND rl.user_id = er.user_id
+            WHERE er.event_id = ? AND rl.user_id IS NULL
+            ORDER BY er.registered_at
+        ''', (event_id,)) as cursor:
+            rows = await cursor.fetchall()
+            return [row['user_id'] for row in rows]
+    except Exception:
+        logger.exception("Не удалось получить список для напоминаний (event_id=%s)", event_id)
+        return []
+
+
+async def mark_reminder_sent(event_id, user_id):
+    """Отметить, что напоминание по мероприятию отправлено."""
+    if db is None:
+        return False
+    try:
+        await db.execute('''
+            INSERT OR IGNORE INTO reminder_log (event_id, user_id)
+            VALUES (?, ?)
+        ''', (event_id, user_id))
+        await db.commit()
+        return True
+    except Exception:
+        logger.exception("Не удалось сохранить отметку напоминания (event_id=%s)", event_id)
         return False
 
 

@@ -5,6 +5,7 @@ text_generation_data = {}
 image_generation_data = {}
 text_editor_data = {}
 content_plan_data = {}
+event_creation_data = {}
 
 # Хранилище активных задач для отмены
 active_tasks = {}
@@ -15,6 +16,7 @@ _SCENARIO_STATES = (
     image_generation_data,
     text_editor_data,
     content_plan_data,
+    event_creation_data,
 )
 
 
