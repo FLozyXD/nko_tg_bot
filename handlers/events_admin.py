@@ -9,7 +9,7 @@ import db
 from handlers.start import show_employee_menu
 from utils.formatting import format_event_date
 from utils.keyboards import (
-    get_event_creation_cancel_keyboard,
+    get_cancel_keyboard,
     get_event_creation_confirm_keyboard,
     get_events_admin_keyboard,
 )
@@ -100,7 +100,7 @@ def register_handlers(bot):
         await bot.send_message(
             call.message.chat.id,
             STEPS['title'],
-            reply_markup=get_event_creation_cancel_keyboard(),
+            reply_markup=get_cancel_keyboard(),
         )
 
     @bot.message_handler(func=lambda message: message.from_user.id in event_creation_data)

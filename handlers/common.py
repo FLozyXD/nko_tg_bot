@@ -25,6 +25,8 @@ HELP_TEXT = (
 
 
 def register_handlers(bot):
+    """Команды и переключение меню. Регистрируются до сценариев,
+    чтобы /help и /cancel работали в любом состоянии."""
 
     @bot.message_handler(commands=['help'])
     async def help_command(message):
@@ -51,7 +53,10 @@ def register_handlers(bot):
         else:
             await show_volunteer_menu(bot, call.message.chat.id)
 
-    # Регистрируется последним: ловит всё, что не разобрали другие хендлеры.
+
+def register_fallback(bot):
+    """Ловит всё, что не разобрали другие хендлеры. Регистрируется последним."""
+
     @bot.message_handler(func=lambda message: True)
     async def fallback(message):
         if not message.text:

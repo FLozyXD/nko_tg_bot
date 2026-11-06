@@ -1,7 +1,11 @@
 from telebot import types
 import db
 from utils.states import user_data_collector, cancel_user_tasks
-from utils.keyboards import get_nko_update_inline_keyboard, get_style_keyboard
+from utils.keyboards import (
+    get_cancel_keyboard,
+    get_nko_update_inline_keyboard,
+    get_style_keyboard,
+)
 from handlers.start import show_employee_menu
 
 
@@ -10,7 +14,12 @@ async def start_info_steps(bot, chat_id, user_id):
     cancel_user_tasks(user_id)
     
     user_data_collector[user_id] = {'step': 'awaiting_name'}
-    await bot.send_message(chat_id, "Шаг 1/4: Введите название вашей НКО:")
+    await bot.send_message(
+        chat_id,
+        "Шаг 1/4: Введите название вашей НКО:\n\n"
+        "Чтобы выйти, нажмите «❌ Отмена».",
+        reply_markup=get_cancel_keyboard(),
+    )
 
 
 def register_handlers(bot):
@@ -48,6 +57,13 @@ def register_handlers(bot):
     async def user_info_handler(message):
         user_id = message.from_user.id
         current_step = user_data_collector[user_id].get('step')
+
+        if message.text == "❌ Отмена":
+            user_data_collector.pop(user_id, None)
+            await show_employee_menu(
+                bot, message.chat.id, "Заполнение профиля отменено."
+            )
+            return
 
         if current_step == 'awaiting_name':
             user_data_collector[user_id]['name'] = message.text

@@ -12,6 +12,7 @@ active_tasks = {}
 
 # Все сценарии, которые могут ждать сообщение от пользователя.
 _SCENARIO_STATES = (
+    user_data_collector,
     text_generation_data,
     image_generation_data,
     text_editor_data,

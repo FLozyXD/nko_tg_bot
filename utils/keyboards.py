@@ -36,7 +36,7 @@ def get_events_admin_keyboard():
     return markup
 
 
-def get_event_creation_cancel_keyboard():
+def get_cancel_keyboard():
     markup = types.ReplyKeyboardMarkup(row_width=1, resize_keyboard=True)
     markup.add(types.KeyboardButton("❌ Отмена"))
     return markup

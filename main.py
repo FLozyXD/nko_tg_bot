@@ -22,6 +22,9 @@ logger = logging.getLogger(__name__)
 
 
 def register_all_handlers(bot):
+    # Команды раньше сценариев: /help и /cancel должны работать
+    # даже посреди заполнения формы
+    common.register_handlers(bot)
     start.register_handlers(bot)
     nko_info.register_handlers(bot)
     text_generation.register_handlers(bot)
@@ -31,7 +34,7 @@ def register_all_handlers(bot):
     volunteer.register_handlers(bot)
     events_admin.register_handlers(bot)
     # Последним: общий обработчик непонятных сообщений
-    common.register_handlers(bot)
+    common.register_fallback(bot)
 
 
 async def run():
