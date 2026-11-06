@@ -7,44 +7,63 @@ from gigachat_rest_api import gigachat_rest_service
 from handlers.start import show_employee_menu
 from utils.generation import run_generation
 from utils.keyboards import get_text_generation_modes_keyboard
+from utils.prompt_rules import TELEGRAM_FORMATTING_RULES
 from utils.states import cancel_user_tasks, is_active_state, text_generation_data
+
+POST_STRUCTURE = """\
+Структура поста:
+1. Первая строка — короткий цепляющий заголовок без точки, до 60 знаков.
+2. Один-два абзаца: что происходит, почему это важно, кого касается.
+3. Призыв к действию одной строкой.
+4. Последняя строка — 2-3 хештега. Каждый хештег пиши слитно, без пробелов \
+внутри: #помощьпожилым #добрыедела."""
+
+POST_LENGTH = (
+    "Объём — 200-400 знаков. "
+    "Пиши только то, что есть в задании: не выдумывай даты, цифры, имена "
+    "и результаты. Если данных не хватает, используй общие слова без конкретики."
+)
 
 
 def build_system_prompt(nko_info):
     if not nko_info:
-        return (
-            "Ты - профессиональный SMM-специалист для НКО. Создавай грамотные, "
-            "вовлекающие посты для социальных сетей. Обязательно добавляй "
-            "релевантные хештеги."
+        role = (
+            "Ты — SMM-специалист небольшой НКО. Пишешь посты для Telegram-канала "
+            "грамотно, живо и по делу, без канцелярита и общих слов."
+        )
+    else:
+        name = nko_info.get('nko_name') or 'НКО'
+        description = nko_info.get('nko_description') or ''
+        style = nko_info.get('nko_style') or 'разговорный'
+        audience = nko_info.get('nko_audience') or 'широкая аудитория'
+
+        role = (
+            f'Ты — SMM-специалист организации «{name}». {description}\n'
+            f"Стиль общения: {style}. Аудитория: {audience}.\n"
+            "Пишешь посты для Telegram-канала: грамотно, живо и по делу, "
+            "без канцелярита и общих слов."
         )
 
-    name = nko_info.get('nko_name', 'НКО')
-    description = nko_info.get('nko_description', '')
-    style = nko_info.get('nko_style', 'разговорный')
-    audience = nko_info.get('nko_audience', 'широкая аудитория')
-
-    return (
-        f'Ты - SMM-специалист организации "{name}". {description}\n'
-        f"Стиль: {style}. Аудитория: {audience}.\n"
-        "Создавай вовлекающие посты с хештегами."
-    )
+    return f"{role}\n\n{TELEGRAM_FORMATTING_RULES}"
 
 
 def build_free_prompt(idea):
-    return f"""Перепиши следующую идею в готовый пост для социальных сетей НКО:
+    return f"""\
+Преврати идею в готовый пост для Telegram-канала НКО.
 
+Идея:
 {idea}
 
-Требования:
-- Без орфографических и грамматических ошибок
-- Добавь 2-3 релевантных хештега
-- Структурируй текст для читаемости
-- Сделай вовлекающим с призывом к действию
-- Длина: 200-400 символов"""
+{POST_STRUCTURE}
+
+{POST_LENGTH}
+
+{TELEGRAM_FORMATTING_RULES}"""
 
 
 def build_structured_prompt(event_data):
-    return f"""Создай пост для соцсетей о событии:
+    return f"""\
+Создай пост-анонс для Telegram-канала НКО о событии.
 
 Название: {event_data['event_name']}
 Дата: {event_data['date']}
@@ -52,22 +71,33 @@ def build_structured_prompt(event_data):
 Для кого: {event_data['participants']}
 Детали: {event_data.get('details') or 'не указаны'}
 
-Требования:
-- Четкая структура
-- Без ошибок
-- 2-3 хештега
-- Вовлекающий текст
-- 250-500 символов"""
+{POST_STRUCTURE}
+
+Обязательно укажи дату, время и место из формы. Не добавляй факты, которых \
+нет в данных.
+
+{POST_LENGTH}
+
+{TELEGRAM_FORMATTING_RULES}"""
 
 
 def build_examples_prompt(examples, topic):
-    return f"""Проанализируй стиль этих постов:
+    return f"""\
+Изучи примеры постов НКО и напиши новый пост в том же стиле.
 
+Примеры:
 {examples}
 
-Создай новый пост на тему: {topic}
+Тема нового поста: {topic}
 
-Используй тот же стиль, добавь хештеги."""
+Повтори манеру примеров: длину фраз, обращение к читателю, способ подачи. \
+Не копируй их текст и не переноси факты из примеров в новый пост.
+
+{POST_STRUCTURE}
+
+{POST_LENGTH}
+
+{TELEGRAM_FORMATTING_RULES}"""
 
 
 async def launch_generation(bot, chat_id, user_id, nko_info, prompt):
@@ -249,7 +279,7 @@ def register_handlers(bot):
                 )
 
             elif data.get('step') == 'get_examples':
-                data['examples'] = data.get('examples', '') + message.text + '\n\n---\n\n'
+                data['examples'] = data.get('examples', '') + message.text + '\n\n'
                 await bot.send_message(
                     chat_id,
                     "✅ Пример принят! Можете прислать ещё или написать *ГОТОВО*.",
