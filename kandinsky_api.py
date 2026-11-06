@@ -1,8 +1,13 @@
-import json
-import time
 import base64
+import json
+import logging
+import time
+
 import requests
+
 import config
+
+logger = logging.getLogger(__name__)
 
 
 class KandinskyAPI:
@@ -93,16 +98,18 @@ class KandinskyAPI:
     
     def generate_image(self, prompt, width=1024, height=1024):
         try:
-            print(f"[Kandinsky] Получение pipeline ID...")
+            logger.info("Получение pipeline ID")
             pipeline_id = self.get_pipeline()
-            print(f"[Kandinsky] Pipeline ID: {pipeline_id}")
-            
-            print(f"[Kandinsky] Отправка запроса на генерацию...")
-            uuid = self.generate(prompt, pipeline_id, images=1, width=width, height=height)
-            print(f"[Kandinsky] UUID задания: {uuid}")
-            
-            print(f"[Kandinsky] Ожидание результата...")
-            result = self.check_generation(uuid)
+            logger.debug("Pipeline ID: %s", pipeline_id)
+
+            logger.info("Отправка запроса на генерацию")
+            request_id = self.generate(
+                prompt, pipeline_id, images=1, width=width, height=height
+            )
+            logger.debug("UUID задания: %s", request_id)
+
+            logger.info("Ожидание результата")
+            result = self.check_generation(request_id)
             
             if result.get('censored'):
                 raise Exception("Изображение не прошло модерацию. Попробуйте изменить описание.")
@@ -110,16 +117,15 @@ class KandinskyAPI:
             if 'files' not in result or len(result['files']) == 0:
                 raise Exception("API не вернул изображение")
             
-            print(f"[Kandinsky] Декодирование изображения...")
-            image_base64 = result['files'][0]
-            image_data = base64.b64decode(image_base64)
-            print(f"[Kandinsky] Готово! Размер: {len(image_data)} байт")
+            logger.info("Декодирование изображения")
+            image_data = base64.b64decode(result['files'][0])
+            logger.info("Изображение готово, размер: %s байт", len(image_data))
             
             return image_data
             
         except Exception as e:
-            print(f"[Kandinsky] Ошибка: {str(e)}")
-            raise Exception(str(e))
+            logger.exception("Ошибка генерации изображения")
+            raise Exception(str(e)) from e
 
 
 kandinsky_service = KandinskyAPI()

@@ -1,20 +1,24 @@
-from telebot.async_telebot import AsyncTeleBot
 import asyncio
-import db
+import logging
+
+from telebot.async_telebot import AsyncTeleBot
+
 import config
-from handlers import start, nko_info, text_generation, image_generation, text_editor, content_plan, volunteer
+import db
+from handlers import (
+    content_plan,
+    image_generation,
+    nko_info,
+    start,
+    text_editor,
+    text_generation,
+    volunteer,
+)
+
+logger = logging.getLogger(__name__)
 
 
-if not config.validate_config():
-    print("\n⛔ Бот не может быть запущен без корректной конфигурации!")
-    print("Пожалуйста, настройте файл config.py и перезапустите бота.\n")
-    exit(1)
-
-
-bot = AsyncTeleBot(config.TOKEN)
-
-
-def register_all_handlers():
+def register_all_handlers(bot):
     start.register_handlers(bot)
     nko_info.register_handlers(bot)
     text_generation.register_handlers(bot)
@@ -24,20 +28,36 @@ def register_all_handlers():
     volunteer.register_handlers(bot)
 
 
-async def main():
+async def run():
+    await db.init_db()
+    await db.init_sample_data()
+
+    bot = AsyncTeleBot(config.TOKEN)
+    register_all_handlers(bot)
+
+    logger.info("Бот запущен и готов к работе")
     try:
-        await db.init_db()
-        await db.init_sample_data()
-        
-        register_all_handlers()
-        print("🤖 Бот запущен и готов к работе!")
         await bot.polling()
     finally:
         await db.close_db()
 
 
-if __name__ == '__main__':
+def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+
+    if not config.validate_config():
+        print("\n⛔ Бот не может быть запущен без корректной конфигурации!")
+        print("Заполните файл .env по образцу .env.example и перезапустите бота.\n")
+        raise SystemExit(1)
+
     try:
-        asyncio.run(main())
+        asyncio.run(run())
     except KeyboardInterrupt:
-        print("Бот остановлен вручную.")
+        logger.info("Бот остановлен вручную")
+
+
+if __name__ == '__main__':
+    main()
